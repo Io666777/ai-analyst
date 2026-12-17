@@ -8,11 +8,22 @@ type exampleInfo struct {
 }
 
 type workerCommand struct {
-	Action string `json:"action"`
-	Name   string `json:"name"`
+	Action    string            `json:"action"`
+	Name      string            `json:"name,omitempty"`
+	SessionID string            `json:"session_id,omitempty"`
+	Mapping   map[string]string `json:"mapping"`
+	Query     map[string]string `json:"query,omitempty"`
+	Body      string            `json:"body,omitempty"`
+	Data      []byte            `json:"data,omitempty"`
 }
 
 type workerReply struct {
 	Result json.RawMessage `json:"result"`
 	Error  string          `json:"error"`
+	Code   string          `json:"code"`
+	Status int             `json:"status"`
+}
+
+type mappingRequest struct {
+	Mapping map[string]*string `json:"mapping"`
 }

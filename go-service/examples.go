@@ -30,18 +30,18 @@ func (worker *pythonWorker) openExample(w http.ResponseWriter, r *http.Request) 
 		return example.Name == name
 	})
 	if !known {
-		writeExampleError(w, http.StatusNotFound, fmt.Sprintf("Нет примера «%s»", name))
+		writeAPIError(w, http.StatusNotFound, fmt.Sprintf("Нет примера «%s»", name))
 		return
 	}
 
 	reply, err := worker.call(workerCommand{Action: "open_example", Name: name})
 	if err != nil {
 		log.Printf("Calling Python worker: %v", err)
-		writeExampleError(w, http.StatusBadGateway, "Python недоступен")
+		writeAPIError(w, http.StatusBadGateway, "Python недоступен")
 		return
 	}
 	if reply.Error != "" {
-		writeExampleError(w, http.StatusInternalServerError, reply.Error)
+		writeAPIError(w, http.StatusInternalServerError, reply.Error)
 		return
 	}
 
@@ -51,10 +51,10 @@ func (worker *pythonWorker) openExample(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-func writeExampleError(w http.ResponseWriter, status int, detail string) {
+func writeAPIError(w http.ResponseWriter, status int, detail string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(map[string]string{"detail": detail}); err != nil {
-		log.Printf("Writing example error: %v", err)
+		log.Printf("Writing API error: %v", err)
 	}
 }

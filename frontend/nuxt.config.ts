@@ -13,11 +13,11 @@ export default defineNuxtConfig({
   components: { dirs: [] },
   imports: { scan: false },
 
-  // Адрес API. Локально - сервер FastAPI на 8000 порту, при сборке для сервера
+  // Адрес API. Локально — Go-сервис на 8080, при сборке для сервера
   // задаётся переменной окружения NUXT_PUBLIC_API_URL
   runtimeConfig: {
     public: {
-      apiUrl: 'http://localhost:8000',
+      apiUrl: 'http://127.0.0.1:8080',
     },
   },
 

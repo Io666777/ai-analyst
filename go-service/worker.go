@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"sync"
 )
 
@@ -21,6 +23,16 @@ func (worker *pythonWorker) start() error {
 	python := os.Getenv("PYTHON_EXECUTABLE")
 	if python == "" {
 		python = "python"
+		venvPython := filepath.Join("..", "backend", "venv", "bin", "python")
+		if runtime.GOOS == "windows" {
+			venvPython = filepath.Join("..", "backend", "venv", "Scripts", "python.exe")
+		}
+		if info, err := os.Stat(venvPython); err == nil && !info.IsDir() {
+			python, err = filepath.Abs(venvPython)
+			if err != nil {
+				return err
+			}
+		}
 	}
 	process := exec.Command(python, "-X", "utf8", "-m", "app.worker")
 	process.Dir = "../backend"

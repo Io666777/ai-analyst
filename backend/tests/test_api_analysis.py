@@ -443,7 +443,7 @@ def test_forecast_is_computed_once(shop, monkeypatch):
     def must_not_run(*args, **kwargs):
         raise AssertionError("прогноз посчитан повторно")
 
-    monkeypatch.setattr("app.api.routes.analysis.make_forecast", must_not_run)
+    monkeypatch.setattr("app.session_analysis.make_forecast", must_not_run)
     second = client.post("/api/analysis/forecast", headers=shop).json()
     assert second == first  # из памяти сессии, без нового расчёта
 
