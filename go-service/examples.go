@@ -24,7 +24,7 @@ func examples(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (worker *pythonWorker) openExample(w http.ResponseWriter, r *http.Request) {
+func (worker *pythonWorker) openExample(w http.ResponseWriter, r *http.Request, serviceURL string) {
 	name := chi.URLParam(r, "name")
 	known := slices.ContainsFunc(demoExamples, func(example exampleInfo) bool {
 		return example.Name == name
@@ -33,22 +33,28 @@ func (worker *pythonWorker) openExample(w http.ResponseWriter, r *http.Request) 
 		writeAPIError(w, http.StatusNotFound, fmt.Sprintf("Нет примера «%s»", name))
 		return
 	}
-
-	reply, err := worker.call(workerCommand{Action: "open_example", Name: name})
-	if err != nil {
-		log.Printf("Calling Python worker: %v", err)
-		writeAPIError(w, http.StatusBadGateway, "Python недоступен")
+	reply, err := worker.call(workerCommand{Action: "example_file", Name: name})
+	if err != nil || reply.Error != "" {
+		writeAPIError(w, http.StatusBadGateway, "Не удалось открыть пример в Python")
 		return
 	}
-	if reply.Error != "" {
-		writeAPIError(w, http.StatusInternalServerError, reply.Error)
+	var example struct {
+		Data    []byte            `json:"data"`
+		Mapping map[string]string `json:"mapping"`
+	}
+	if err := json.Unmarshal(reply.Result, &example); err != nil || len(example.Data) == 0 || example.Mapping == nil {
+		writeAPIError(w, http.StatusBadGateway, "Python вернул неверный пример")
 		return
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	if _, err := w.Write(reply.Result); err != nil {
-		log.Printf("Writing open example response: %v", err)
+	result, status, message := parseFile(r.Context(), serviceURL, name, example.Data)
+	if status != http.StatusOK {
+		writeAPIError(w, status, message)
+		return
 	}
+	// У примеров есть эталонная разметка, сохраняем её при открытии.
+	worker.writeSessionResponse(w, workerCommand{
+		Action: "upload_table", Name: name, Body: result.Table, Mapping: example.Mapping,
+	})
 }
 
 func writeAPIError(w http.ResponseWriter, status int, detail string) {

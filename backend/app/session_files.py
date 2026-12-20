@@ -52,8 +52,7 @@ def open_table(
         confidence=confidence,
     )
 
-def open_upload(name: str, data: bytes) -> FileOpened:
-    table = read_table(name, data)
+def open_detected_table(name: str, table: pd.DataFrame) -> FileOpened:
     guesses = detect_roles(table)
     return open_table(
         name,
@@ -61,3 +60,7 @@ def open_upload(name: str, data: bytes) -> FileOpened:
         mapping={str(column): role for column, (role, _) in guesses.items()},
         confidence={str(column): confidence for column, (_, confidence) in guesses.items()},
     )
+
+
+def open_upload(name: str, data: bytes) -> FileOpened:
+    return open_detected_table(name, read_table(name, data))

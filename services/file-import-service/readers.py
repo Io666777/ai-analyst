@@ -1,0 +1,75 @@
+"""Чтение табличных файлов: CSV и Excel."""
+
+from pathlib import Path
+
+import pandas as pd
+
+CSV_ENCODINGS = ("utf-8-sig", "cp1251")
+HEADER_SEARCH_ROWS = 20  # шапку таблицы ищем только в первых 20 строках
+EXCEL_SUFFIXES = (".xlsx", ".xls")
+
+
+def guess_separator(header_line: str) -> str:
+    # Разделитель CSV по строке шапки: в русском Excel ";", в остальных ",".
+    # Свой вместо автоопределения pandas: тот ошибается, когда в суммах есть запятые "55,00"
+    return ";" if header_line.count(";") >= header_line.count(",") else ","
+
+
+def read_csv(path: Path) -> pd.DataFrame:
+    # Пробуем кодировки по очереди: UTF-8 (современные программы), затем cp1251 (старый Excel, 1С)
+    for encoding in CSV_ENCODINGS:
+        try:
+            with path.open(encoding=encoding) as file:
+                separator = guess_separator(file.readline())
+            return pd.read_csv(path, sep=separator, encoding=encoding)
+        except UnicodeDecodeError:
+            continue  # кодировка не подошла - пробуем следующую
+    raise ValueError(f"Не удалось определить кодировку файла {path.name}")
+
+
+def find_header_row(raw: pd.DataFrame) -> int:
+    # Шапка таблицы - первая строка, где заполнено хотя бы полколонок
+    filled_cells = raw.head(HEADER_SEARCH_ROWS).notna().sum(axis=1)
+    header_rows = filled_cells[filled_cells >= raw.shape[1] / 2]
+    if header_rows.empty:
+        return 0  # не нашли - считаем, что шапка в первой строке
+    return int(header_rows.index[0])
+
+
+def column_names(header: pd.Series) -> list[str]:
+    # Колонки без имени получают номер, повторяющиеся имена становятся уникальными
+    names = []
+    for number, cell in enumerate(header, 1):
+        name = str(cell).strip() if pd.notna(cell) else ""
+        name = name or f"Колонка {number}"
+        unique, copy = name, 2
+        while unique in names:
+            unique, copy = f"{name} ({copy})", copy + 1
+        names.append(unique)
+    return names
+
+
+def read_excel(path: Path) -> dict[str, pd.DataFrame]:
+    # Читаем все листы без предположений о том, где расположена шапка
+    sheets = pd.read_excel(path, sheet_name=None, header=None)
+    tables = {}
+    for sheet_name, raw in sheets.items():
+        raw = raw.dropna(how="all").dropna(axis=1, how="all").reset_index(drop=True)
+        if raw.empty:
+            continue
+        header_row = find_header_row(raw)
+        table = raw.iloc[header_row + 1 :].reset_index(drop=True)
+        table.columns = column_names(raw.iloc[header_row])
+        tables[sheet_name] = table.infer_objects()
+    return tables
+
+
+def load(path: Path) -> dict[str, pd.DataFrame]:
+    """Открыть файл как таблицы по листам."""
+    path = Path(path)
+    suffix = path.suffix.lower()
+    if suffix == ".csv":
+        return {path.stem: read_csv(path)}
+    if suffix in EXCEL_SUFFIXES:
+        return read_excel(path)
+    raise ValueError(f"Формат {suffix} не поддерживается: нужен Excel (.xlsx, .xls) или CSV")

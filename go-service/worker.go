@@ -13,6 +13,7 @@ import (
 
 type pythonWorker struct {
 	mu      sync.Mutex
+	probeMu sync.Mutex
 	process *exec.Cmd
 	stdin   io.WriteCloser
 	encoder *json.Encoder

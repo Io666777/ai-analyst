@@ -8,13 +8,13 @@ type exampleInfo struct {
 }
 
 type workerCommand struct {
-	Action    string            `json:"action"`
-	Name      string            `json:"name,omitempty"`
-	SessionID string            `json:"session_id,omitempty"`
-	Mapping   map[string]string `json:"mapping"`
-	Query     map[string]string `json:"query,omitempty"`
-	Body      string            `json:"body,omitempty"`
-	Data      []byte            `json:"data,omitempty"`
+	Action     string             `json:"action"`
+	Name       string             `json:"name,omitempty"`
+	SessionID  string             `json:"session_id,omitempty"`
+	Mapping    map[string]string  `json:"mapping"`
+	Confidence map[string]float64 `json:"confidence,omitempty"`
+	Query      map[string]string  `json:"query,omitempty"`
+	Body       string             `json:"body,omitempty"`
 }
 
 type workerReply struct {

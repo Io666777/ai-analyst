@@ -11,20 +11,25 @@ import (
 func main() {
 	addr := "127.0.0.1:8080"
 	log.Printf("Listening on http://%s", addr)
-	log.Fatal(http.ListenAndServe(addr, newRouter(&pythonWorker{})))
+	log.Fatal(http.ListenAndServe(addr, newRouter(&pythonWorker{}, loadConfig())))
 }
 
-func newRouter(worker *pythonWorker) http.Handler {
+func newRouter(worker *pythonWorker, cfg config) http.Handler {
 	router := chi.NewRouter()
 	router.Use(middleware.GetHead)
 	router.Use(allowFrontend)
 	router.Get("/health", health)
+	router.Get("/health/services", servicesHealth(worker, cfg.FileImportURL))
 	router.Get("/health/python", worker.command("ping", false))
 	router.Route("/api", func(api chi.Router) {
 		api.Get("/health", health)
-		api.Post("/files", worker.upload)
+		api.Post("/files", func(w http.ResponseWriter, r *http.Request) {
+			worker.upload(w, r, cfg.FileImportURL)
+		})
 		api.Get("/examples", examples)
-		api.Post("/examples/{name}", worker.openExample)
+		api.Post("/examples/{name}", func(w http.ResponseWriter, r *http.Request) {
+			worker.openExample(w, r, cfg.FileImportURL)
+		})
 		api.Get("/options", worker.command("options", false))
 		api.Put("/session/mapping", worker.setMapping)
 		api.Put("/session/settings", worker.command("settings", true))

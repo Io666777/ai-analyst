@@ -10,7 +10,7 @@ import (
 
 const maxUploadBytes = 20 * 1024 * 1024
 
-func (worker *pythonWorker) upload(w http.ResponseWriter, r *http.Request) {
+func (worker *pythonWorker) upload(w http.ResponseWriter, r *http.Request, serviceURL string) {
 	// Оставляем место для заголовков multipart помимо самого файла.
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+1024*1024)
 	file, header, err := r.FormFile("file")
@@ -43,5 +43,13 @@ func (worker *pythonWorker) upload(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, "Не удалось прочитать файл")
 		return
 	}
-	worker.writeSessionResponse(w, workerCommand{Action: "upload", Name: header.Filename, Data: data})
+	result, status, message := parseFile(r.Context(), serviceURL, header.Filename, data)
+	if status != http.StatusOK {
+		writeAPIError(w, status, message)
+		return
+	}
+	worker.writeSessionResponse(w, workerCommand{
+		Action: "upload_table", Name: header.Filename, Body: result.Table,
+		Mapping: result.Mapping, Confidence: result.Confidence,
+	})
 }

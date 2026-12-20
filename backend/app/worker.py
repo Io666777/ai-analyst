@@ -5,40 +5,42 @@ import json
 import sys
 import traceback
 from contextlib import redirect_stdout
+from io import StringIO
 
 with redirect_stdout(sys.stderr):
+    import pandas as pd
     from pydantic import ValidationError
 
     from app.api.schemas import SettingsRequest
     from app.api.sessions import SessionNotFoundError, store
     from app.config import SYNTHETIC_DIR
-    from app.data import load
     from app.operation_error import OperationError
-    from app.session_files import open_table, open_upload
+    from app.session_files import open_table
     from app.session_mapping import apply_mapping
     from app.session_overview import NOT_PREPARED, SessionNotPreparedError, build_overview
     from app.session_settings import get_options, set_settings
     from app.worker_analysis import ANALYSIS_COMMANDS
 
 
-def open_example(name: str) -> dict:
+def example_file(name: str) -> dict:
     path = SYNTHETIC_DIR / name
-    mapping = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
-    tables = load(path)
-    if not tables:
-        raise ValueError("В файле нет данных")
-    return open_table(name, next(iter(tables.values())), mapping).model_dump(mode="json")
+    return {
+        "data": base64.b64encode(path.read_bytes()).decode("ascii"),
+        "mapping": json.loads(path.with_suffix(".json").read_text(encoding="utf-8")),
+    }
 
 
 def execute(command: dict) -> dict:
     action = command["action"]
     if action == "ping":
         return {"status": "ok"}
-    if action == "open_example":
-        return open_example(command["name"])
-    if action == "upload":
-        data = base64.b64decode(command.get("data", ""), validate=True)
-        return open_upload(command["name"], data).model_dump(mode="json")
+    if action == "example_file":
+        return example_file(command["name"])
+    if action == "upload_table":
+        table = pd.read_json(StringIO(command["body"]), orient="table")
+        return open_table(
+            command["name"], table, command["mapping"], command.get("confidence")
+        ).model_dump(mode="json")
     if action == "options":
         return get_options().model_dump(mode="json")
     if action == "delete_session":
