@@ -4,15 +4,15 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.dependencies import ERROR_CODE_HEADER
-from app.api.routes import analysis, files, session, setup
+from app.api.routes import analysis, datasets, files, session, setup
 from app.config import FRONTEND_URL
 
 API_PREFIX = "/api"  # все ручки под /api - не путаются с адресами фронта
 
 app = FastAPI(
     title="AI-аналитик для малого бизнеса",
-    description="Загрузка выгрузки продаж, аналитика и прогноз. Данные хранятся только в памяти "
-    "сервера на время сессии и никуда не записываются.",
+    description="Загрузка выгрузки продаж, аналитика и прогноз. Исходные наборы сохраняются "
+    "в сервисе хранения, рабочие сессии живут в памяти Python API.",
     version="0.1.0",
     # Swagger, ReDoc и описание OpenAPI - тоже под /api, вместе с ручками
     docs_url=f"{API_PREFIX}/docs",
@@ -41,5 +41,5 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-for router in (service, files.router, setup.router, analysis.router, session.router):
+for router in (service, files.router, datasets.router, setup.router, analysis.router, session.router):
     app.include_router(router, prefix=API_PREFIX)

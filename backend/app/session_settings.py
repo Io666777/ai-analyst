@@ -1,7 +1,7 @@
 """Справочник и настройки подготовленной таблицы."""
 
 from app.api.schemas import Choice, Options, SettingsApplied, SettingsRequest
-from app.api.sessions import Session
+from app.session_state import Session
 from app.config import CURRENCY
 from app.data import exclude_objects
 from app.forecast import COUNTRY, COUNTRY_NAMES

@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from app.api.schemas import ColumnPreview, FileOpened
-from app.api.sessions import store
+from app.storage.sessions import store
 from app.data import detect_roles, load
 
 EXAMPLES_SHOWN = 3
@@ -40,11 +40,13 @@ def open_table(
     table: pd.DataFrame,
     mapping: dict[str, str],
     confidence: dict[str, float] | None = None,
+    dataset_id: str | None = None,
 ) -> FileOpened:
     # Таблица -> новая сессия и всё, что нужно фронту для разметки
-    session_id = store.create(name, table)
+    session_id = store.create(name, table, dataset_id=dataset_id)
     return FileOpened(
         session_id=session_id,
+        dataset_id=dataset_id,
         file_name=name,
         rows=len(table),
         columns=preview(table),

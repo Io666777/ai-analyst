@@ -1,6 +1,6 @@
 """Подготовка данных сессии после подтверждения разметки."""
 
-from app.api.sessions import Session
+from app.session_state import Session
 from app.data import ROLE_CHOICES, ROLE_IGNORE, available_fields, prepare_table, suggest_exclusions
 
 ROLE_LABELS = {**dict(ROLE_CHOICES), ROLE_IGNORE: "не нужна"}

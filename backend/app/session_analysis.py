@@ -39,7 +39,7 @@ from app.api.schemas import (
     TopRow,
     YearAgo,
 )
-from app.api.sessions import Session
+from app.session_state import Session
 from app.data import FIELDS, available_fields, numeric_fields
 from app.forecast import STEP_ESTIMATE, STEP_FORECAST, STEP_NONE, make_forecast, to_daily
 from app.session_overview import MONTH_FORMAT, month_summary, series_points

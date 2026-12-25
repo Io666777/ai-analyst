@@ -20,49 +20,46 @@ func health(w http.ResponseWriter, r *http.Request) {
 }
 
 // servicesHealth проверяет зависимости. Python запускается при первом обращении.
-func servicesHealth(worker *pythonWorker, importURL string) http.HandlerFunc {
+func servicesHealth(importURL, storageURL, backendURL string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), serviceHealthTimeout)
 		defer cancel()
 
-		python := make(chan string, 1)
-		go func() { python <- pythonHealth(ctx, worker) }()
 		importStatus := importHealth(ctx, importURL)
-		pythonStatus := <-python
+		storageStatus := importHealth(ctx, storageURL)
+		backendStatus := backendHealth(ctx, backendURL)
 
 		status := http.StatusOK
-		if pythonStatus != "ok" || (importStatus != "ok" && importStatus != "disabled") {
+		if backendStatus != "ok" || importStatus != "ok" || storageStatus != "ok" {
 			status = http.StatusServiceUnavailable
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		if err := json.NewEncoder(w).Encode(map[string]string{
-			"gateway": "ok", "python": pythonStatus, "file_import": importStatus,
+			"gateway": "ok", "backend": backendStatus, "file_import": importStatus, "storage": storageStatus,
 		}); err != nil {
 			log.Printf("Writing services health: %v", err)
 		}
 	}
 }
 
-func pythonHealth(ctx context.Context, worker *pythonWorker) string {
-	if !worker.probeMu.TryLock() {
-		return "busy"
+func backendHealth(ctx context.Context, backendURL string) string {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, backendURL+"/api/health", nil)
+	if err != nil {
+		return "unavailable"
 	}
-	result := make(chan bool, 1)
-	go func() {
-		defer worker.probeMu.Unlock()
-		reply, err := worker.call(workerCommand{Action: "ping"})
-		result <- err == nil && reply.Error == "" && len(reply.Result) > 0
-	}()
-	select {
-	case ok := <-result:
-		if ok {
-			return "ok"
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		if ctx.Err() != nil {
+			return "timeout"
 		}
 		return "unavailable"
-	case <-ctx.Done():
-		return "timeout"
 	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return "unavailable"
+	}
+	return "ok"
 }
 
 func importHealth(ctx context.Context, importURL string) string {

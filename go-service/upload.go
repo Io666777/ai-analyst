@@ -1,16 +1,43 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
+
+	"github.com/Io666777/ai-analyst/go-service/internal/fileimport"
+	"github.com/Io666777/ai-analyst/go-service/internal/storage"
 )
 
 const maxUploadBytes = 20 * 1024 * 1024
 
-func (worker *pythonWorker) upload(w http.ResponseWriter, r *http.Request, serviceURL string) {
+type openDatasetRequest struct {
+	DatasetID string `json:"dataset_id"`
+	Name      string `json:"name"`
+	fileimport.Result
+}
+
+func openImportedDataset(r *http.Request, backendURL, datasetID, name string, result fileimport.Result) (*http.Response, error) {
+	body, err := json.Marshal(openDatasetRequest{DatasetID: datasetID, Name: name, Result: result})
+	if err != nil {
+		return nil, err
+	}
+	request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, backendURL+"/api/datasets/open", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	if sessionID := r.Header.Get("X-Session-Id"); sessionID != "" {
+		request.Header.Set("X-Session-Id", sessionID)
+	}
+	return http.DefaultClient.Do(request)
+}
+
+func uploadFile(w http.ResponseWriter, r *http.Request, serviceURL, storageURL, backendURL string) {
 	// Оставляем место для заголовков multipart помимо самого файла.
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+1024*1024)
 	file, header, err := r.FormFile("file")
@@ -43,13 +70,23 @@ func (worker *pythonWorker) upload(w http.ResponseWriter, r *http.Request, servi
 		writeAPIError(w, http.StatusBadRequest, "Не удалось прочитать файл")
 		return
 	}
-	result, status, message := parseFile(r.Context(), serviceURL, header.Filename, data)
+	result, status, message := fileimport.ParseFile(r.Context(), serviceURL, header.Filename, data)
 	if status != http.StatusOK {
 		writeAPIError(w, status, message)
 		return
 	}
-	worker.writeSessionResponse(w, workerCommand{
-		Action: "upload_table", Name: header.Filename, Body: result.Table,
-		Mapping: result.Mapping, Confidence: result.Confidence,
-	})
+	datasetID, err := storage.Save(r.Context(), storageURL, header.Filename, result.Table, result.Mapping, result.Confidence)
+	if err != nil {
+		writeAPIError(w, http.StatusBadGateway, "Не удалось сохранить набор данных")
+		return
+	}
+	response, err := openImportedDataset(r, backendURL, datasetID, header.Filename, result)
+	if err != nil {
+		writeAPIError(w, http.StatusBadGateway, "Не удалось создать рабочую сессию")
+		return
+	}
+	defer response.Body.Close()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, _ = io.Copy(w, response.Body)
 }

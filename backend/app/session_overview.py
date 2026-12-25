@@ -3,7 +3,7 @@
 import pandas as pd
 
 from app.analytics import by_period, incomplete_periods, last_full_month_vs_previous
-from app.api.sessions import Session
+from app.session_state import Session
 
 MONTH_FORMAT = "%Y-%m"
 NOT_PREPARED = "Сначала разметьте колонки файла"

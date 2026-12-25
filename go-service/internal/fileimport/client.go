@@ -1,4 +1,4 @@
-package main
+package fileimport
 
 import (
 	"bytes"
@@ -12,15 +12,15 @@ import (
 
 var fileImportHTTPClient = &http.Client{Timeout: 2 * time.Minute}
 
-type fileImportResult struct {
+type Result struct {
 	Table      string             `json:"table"`
 	Mapping    map[string]string  `json:"mapping"`
 	Confidence map[string]float64 `json:"confidence"`
 }
 
-// parseFile передаёт файл сервису чтения и возвращает таблицу для создания сессии.
-func parseFile(ctx context.Context, serviceURL, name string, data []byte) (fileImportResult, int, string) {
-	var empty fileImportResult
+// ParseFile передаёт файл сервису чтения и возвращает таблицу для создания сессии.
+func ParseFile(ctx context.Context, serviceURL, name string, data []byte) (Result, int, string) {
+	var empty Result
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	part, err := form.CreateFormFile("file", name)
@@ -53,7 +53,7 @@ func parseFile(ctx context.Context, serviceURL, name string, data []byte) (fileI
 		}
 		return empty, http.StatusBadGateway, "Не удалось прочитать файл в сервисе загрузки"
 	}
-	var result fileImportResult
+	var result Result
 	if err := json.NewDecoder(response.Body).Decode(&result); err != nil || result.Table == "" || result.Mapping == nil || result.Confidence == nil {
 		return empty, http.StatusBadGateway, "Сервис загрузки вернул неверный ответ"
 	}

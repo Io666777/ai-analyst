@@ -3,7 +3,7 @@
 from fastapi import APIRouter, status
 
 from app.api.dependencies import SessionId, session_expired_error
-from app.api.sessions import SessionNotFoundError, store
+from app.storage.sessions import SessionNotFoundError, store
 
 router = APIRouter(tags=["сессия"])
 

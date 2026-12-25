@@ -8,7 +8,8 @@ from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, status
 
-from app.api.sessions import Session, SessionNotFoundError, store
+from app.session_state import Session
+from app.storage.sessions import SessionNotFoundError, store
 
 SESSION_EXPIRED = "Сессия устарела или удалена - загрузите файл заново"
 NOT_PREPARED = "Сначала разметьте колонки файла"

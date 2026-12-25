@@ -20,6 +20,7 @@ class ColumnPreview(BaseModel):
 class FileOpened(BaseModel):
     # Ответ на загрузку файла или открытие примера
     session_id: str = Field(description="Номер сессии: присылать в заголовке X-Session-Id")
+    dataset_id: str | None = Field(default=None, description="Номер сохранённого набора данных")
     file_name: str = Field(examples=["cafe.csv"])
     rows: int = Field(description="Строк в таблице (первый лист)", examples=[2921])
     columns: list[ColumnPreview]
