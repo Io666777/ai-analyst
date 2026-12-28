@@ -1,50 +1,73 @@
-# Go-шлюз и сервис импорта
+# Go-шлюз
 
-Шлюз принимает `POST /api/files` и передаёт файл
-в сервис импорта, сохраняет таблицу через сервис хранения и передаёт её Python API для
-создания рабочей сессии. Хранилище записывает таблицу в SQLite и возвращает `dataset_id`.
-Разметка, аналитика и прогноз продолжают работать в `backend`.
+Go собирает вызовы микросервисов в одной точке: принимает запрос фронтенда и передаёт его
+нужному сервису. Сам шлюз ничего не проверяет, не считает и не меняет в запросах. Например,
+ограничения загрузки и ошибки файла определяет `data-ingestion-service`.
 
-По умолчанию адрес сервиса `http://127.0.0.1:8001`. Для другого адреса задайте
-`FILE_IMPORT_SERVICE_URL` перед запуском Go.
+## Маршруты
 
-Адрес хранилища по умолчанию — `http://127.0.0.1:8002`. Его можно изменить через
-`STORAGE_SERVICE_URL`. Путь к SQLite настраивается переменной `STORAGE_DB_PATH`.
+| Вызов на шлюзе | Куда |
+| --- | --- |
+| `POST /api/files` | Data Ingestion Service |
+| `/api/...` (остальное) | Python API |
+| `GET /health`, `GET /api/health` | сам шлюз |
+| `GET /health/services` | сам шлюз: спрашивает сервисы, живы ли они |
 
-При открытии примера шлюз также отправляет файл в сервис импорта. Для примеров используется
-сохранённая эталонная разметка колонок.
+Список маршрутов - таблица `routes` в `routes.go`. Чтобы подключить новый сервис, добавьте
+его адрес в `config.go` и строку в таблицу.
 
-## Локальный запуск
+## Адреса по умолчанию
 
-Из корня проекта установите зависимости и запустите сервис в отдельном окне.
+| Компонент | Адрес |
+| --- | --- |
+| Storage Service | `http://127.0.0.1:8002` |
+| Python API | `http://127.0.0.1:8000` |
+| Data Ingestion Service | `http://127.0.0.1:8003` |
+| Go Gateway | `http://127.0.0.1:8080` |
 
-```powershell
-python -m pip install -r services/file-import-service/requirements.txt
-python -m uvicorn main:app --app-dir services/file-import-service --host 127.0.0.1 --port 8001
-```
+## Запуск
 
-В другом окне запустите хранилище.
+Запусти каждую команду в отдельном терминале из корня проекта.
+
+Storage Service
 
 ```powershell
 python -m pip install -r services/storage-service/requirements.txt
 python -m uvicorn main:app --app-dir services/storage-service --host 127.0.0.1 --port 8002
 ```
 
-В третьем окне запустите Python API из корня проекта.
+Python API
 
 ```powershell
 & .\backend\venv\Scripts\python.exe -m uvicorn app.api.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-В другом окне из `go-service` запустите шлюз.
+Data Ingestion Service
 
 ```powershell
-$env:FILE_IMPORT_SERVICE_URL = "http://127.0.0.1:8001"
+python -m pip install -r services/data-ingestion-service/requirements.txt
+python -m uvicorn main:app --app-dir services/data-ingestion-service --host 127.0.0.1 --port 8003
+```
+
+Go Gateway
+
+```powershell
+Set-Location go-service
 go run .
 ```
 
-Go передаёт остальные `/api/...` запросы в Python API. Для другого адреса задайте
-`BACKEND_API_URL` перед запуском шлюза.
+Для изменения адресов есть переменные `STORAGE_SERVICE_URL`,
+`BACKEND_API_URL` и `INGESTION_SERVICE_URL`. Адрес шлюза задаёт `GATEWAY_ADDR`
+(по умолчанию `127.0.0.1:8080`), адрес фронта для запросов из браузера - `FRONTEND_URL`
+(по умолчанию `http://localhost:3000`). Файл SQLite по умолчанию создаётся в
+`services/storage-service/data/storage.sqlite3`. Его путь меняется через `STORAGE_DB_PATH`.
 
-Адрес `GET /health/services` проверяет шлюз, Python API, сервис импорта и хранилище.
-При недоступной зависимости шлюз возвращает HTTP 503.
+`GET /health/services` показывает состояние шлюза и трёх сервисов: хранения, аналитики
+и процесса загрузки.
+
+## Проверки
+
+```powershell
+Set-Location go-service
+go test ./...
+```

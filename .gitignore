@@ -28,3 +28,6 @@ __pycache__/
 .pytest_cache/
 
 services/storage-service/data/
+
+# Go: собранный шлюз
+go-service/go-service.exe
